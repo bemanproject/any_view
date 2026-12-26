@@ -7,6 +7,7 @@
 #include <gtest/gtest.h>
 
 #include <string>
+#include <vector>
 
 using beman::any_view::any_view;
 using enum beman::any_view::any_view_options;
@@ -64,4 +65,28 @@ TEST(IteratorTest, random_access_optimization) {
     // dereferencing it advances the underlying iterator by the total offset from begin
     EXPECT_EQ(*it, "val_3");
     EXPECT_EQ(offset, 3);
+}
+
+TEST(IteratorTest, random_access_end) {
+    auto words = std::vector<std::string>{"a", "b"};
+    auto view  = any_random_access_view<std::string>{words};
+    auto it    = view.begin();
+
+    EXPECT_FALSE(it == view.end());
+    ++it;
+    EXPECT_FALSE(it == view.end());
+    ++it;
+    EXPECT_TRUE(it == view.end());
+    EXPECT_TRUE(view.begin() + 2 == view.end());
+
+    auto empty      = std::vector<std::string>{};
+    auto empty_view = any_random_access_view<std::string>{empty};
+    EXPECT_TRUE(empty_view.begin() == empty_view.end());
+}
+
+TEST(IteratorTest, random_access_loop_ends) {
+    auto transformed =
+        std::views::iota(0, 3) | std::views::transform([](int n) { return "val_" + std::to_string(n); });
+    auto view = any_random_access_view<std::string>{transformed};
+    EXPECT_EQ(std::ranges::next(view.begin(), 10, view.end()) - view.begin(), 3);
 }
