@@ -156,3 +156,54 @@ TEST(ConstexprTest, copy_convert) {
 #endif
     EXPECT_EQ(make_copy_convert().front(), 1);
 }
+
+struct non_assignable {
+    const int value;
+};
+
+constexpr auto non_assignable_values =
+    std::views::iota(1, 4) | std::views::transform([](int n) { return non_assignable{n}; });
+
+TEST(ConstexprTest, const_member_it_assign_end) {
+    constexpr auto it_assign_end = [](any_view<non_assignable, forward, non_assignable> view) {
+        auto pos = view.begin();
+        pos      = std::ranges::next(view.begin(), 3);
+        return pos == view.end();
+    };
+
+#ifndef _MSC_VER
+    // error C2131: expression did not evaluate to a constant
+    static_assert(it_assign_end(non_assignable_values));
+#endif
+    EXPECT_TRUE(it_assign_end(non_assignable_values));
+}
+
+TEST(ConstexprTest, const_member_it_assign_begin) {
+    constexpr auto it_assign_begin = [](any_view<non_assignable, forward, non_assignable> view) {
+        auto pos = std::ranges::next(view.begin(), 3);
+        pos      = view.begin();
+        return (*pos).value == (*view.begin()).value;
+    };
+
+#ifndef _MSC_VER
+    // error C2131: expression did not evaluate to a constant
+    static_assert(it_assign_begin(non_assignable_values));
+#endif
+    EXPECT_TRUE(it_assign_begin(non_assignable_values));
+}
+
+TEST(ConstexprTest, const_member_it_assign_self) {
+    constexpr auto it_assign_self = [](any_view<non_assignable, forward, non_assignable> view) {
+        auto        pos    = view.begin();
+        const auto  before = *pos;
+        const auto& self   = pos;
+        pos                = self;
+        return (*pos).value == before.value;
+    };
+
+#ifndef _MSC_VER
+    // error C2131: expression did not evaluate to a constant
+    static_assert(it_assign_self(non_assignable_values));
+#endif
+    EXPECT_TRUE(it_assign_self(non_assignable_values));
+}
