@@ -48,6 +48,17 @@ struct sentinel_compare_t : unary_protocol {
     }
 };
 
+template <class DiffT>
+struct sentinel_compare_at_t : unary_protocol {
+    template <not_adaptor T>
+    static bool fn(const T& self, DiffT n);
+
+    template <adaptor IteratorAdaptorT>
+    [[nodiscard]] static constexpr bool fn(const IteratorAdaptorT& adaptor, DiffT n) {
+        return adaptor.iterator + n == adaptor.sentinel;
+    }
+};
+
 template <class RefT>
 struct dereference_t : unary_protocol {
     template <not_adaptor T>
@@ -270,7 +281,8 @@ template <class RefT, class RValueRefT>
 struct bidirectional_protocol : inherit<forward_protocol<RefT, RValueRefT>, bidirectional_cache_protocol<RefT>> {};
 
 template <class RefT, class RValueRefT, class DiffT>
-struct random_access_cache_protocol : inherit<dereference_at_t<RefT, DiffT>, iter_move_at_t<RValueRefT, DiffT>> {};
+struct random_access_cache_protocol
+    : inherit<dereference_at_t<RefT, DiffT>, iter_move_at_t<RValueRefT, DiffT>, sentinel_compare_at_t<DiffT>> {};
 
 template <has_cache RefT, class RValueRefT, class DiffT>
 struct random_access_cache_protocol<RefT, RValueRefT, DiffT> : inherit<advance_t<RefT, DiffT>> {};
