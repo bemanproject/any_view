@@ -80,6 +80,18 @@ class iterator : public iterator_category_type<iterator_concept_t<OptsV>, std::i
         }
     }
 
+    constexpr void assign_cache(cache_or_index_type other)
+        requires has_cache
+    {
+        if constexpr (std::is_copy_assignable_v<cache_type>) {
+            cache_or_index = other;
+        } else if (other) {
+            cache_or_index.emplace(*other);
+        } else {
+            cache_or_index.reset();
+        }
+    }
+
   public:
     using iterator_concept = iterator_concept_t<OptsV>;
     using value_type       = std::remove_cv_t<ElementT>;
@@ -100,10 +112,38 @@ class iterator : public iterator_category_type<iterator_concept_t<OptsV>, std::i
     constexpr iterator(iterator&&) noexcept = default;
 
     constexpr iterator& operator=(const iterator&)
-        requires forward
+        requires forward and std::is_copy_assignable_v<cache_or_index_type>
     = default;
 
-    constexpr iterator& operator=(iterator&&) noexcept = default;
+    constexpr iterator& operator=(const iterator& other)
+        requires forward and (not std::is_copy_assignable_v<cache_or_index_type>)
+    {
+        if (this == std::addressof(other)) {
+            return *this;
+        }
+
+        poly = other.poly;
+        assign_cache(other.cache_or_index);
+
+        return *this;
+    }
+
+    constexpr iterator& operator=(iterator&&) noexcept
+        requires std::is_move_assignable_v<cache_or_index_type>
+    = default;
+
+    constexpr iterator& operator=(iterator&& other) noexcept
+        requires(not std::is_move_assignable_v<cache_or_index_type>)
+    {
+        if (this == std::addressof(other)) {
+            return *this;
+        }
+
+        poly = std::move(other.poly);
+        assign_cache(std::move(other.cache_or_index));
+
+        return *this;
+    }
 
     [[nodiscard]] constexpr RefT operator*() const {
         if constexpr (has_cache) {
@@ -139,7 +179,7 @@ class iterator : public iterator_category_type<iterator_concept_t<OptsV>, std::i
                 dispatch<sync_t<RefT>>(poly, cache_or_index);
             }
         } else if constexpr (has_cache) {
-            cache_or_index = dispatch<next_t<RefT>>(poly);
+            assign_cache(dispatch<next_t<RefT>>(poly));
         } else {
             dispatch<increment_t>(poly);
         }
@@ -175,7 +215,7 @@ class iterator : public iterator_category_type<iterator_concept_t<OptsV>, std::i
                 dispatch<sync_t<RefT>>(poly, cache_or_index);
             }
         } else if constexpr (has_cache) {
-            cache_or_index = dispatch<prev_t<RefT>>(poly);
+            assign_cache(dispatch<prev_t<RefT>>(poly));
         } else {
             dispatch<decrement_t>(poly);
         }
@@ -220,7 +260,7 @@ class iterator : public iterator_category_type<iterator_concept_t<OptsV>, std::i
             }
         } else {
             static_assert(has_cache, "random access iterator with no index has cache");
-            cache_or_index = dispatch<advance_t<RefT, DiffT>>(poly, offset);
+            assign_cache(dispatch<advance_t<RefT, DiffT>>(poly, offset));
         }
         return *this;
     }
