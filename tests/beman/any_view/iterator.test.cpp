@@ -90,3 +90,17 @@ TEST(IteratorTest, random_access_loop_ends) {
     auto view = any_random_access_view<std::string>{transformed};
     EXPECT_EQ(std::ranges::next(view.begin(), 10, view.end()) - view.begin(), 3);
 }
+
+TEST(IteratorTest, end_without_equality) {
+    struct point {
+        int x;
+        int y;
+    };
+
+    auto base = std::views::iota(0, 2) | std::views::transform([](int n) { return point{n, n}; });
+    auto view = any_view<point, forward, point>{base};
+
+    EXPECT_FALSE(view.begin() == view.end());
+    EXPECT_TRUE(std::ranges::next(view.begin(), 2) == view.end());
+    EXPECT_EQ(std::ranges::distance(view), 2);
+}
