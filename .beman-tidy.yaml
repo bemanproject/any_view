@@ -9,3 +9,5 @@ ignored_paths:
     - tests/beman/any_view/detail
     - tests/beman/any_view/all.benchmark.cpp
     - tests/beman/any_view/take.benchmark.cpp
+    - tests/beman/any_view/values.benchmark.cpp
+    - tests/beman/any_view/computed.benchmark.cpp
