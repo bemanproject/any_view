@@ -9,7 +9,9 @@
 #include <algorithm>
 #include <iterator>
 #include <map>
+#include <ranges>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -144,4 +146,83 @@ TEST(IteratorTest, end_without_equality) {
     EXPECT_FALSE(view.begin() == view.end());
     EXPECT_TRUE(std::ranges::next(view.begin(), 2) == view.end());
     EXPECT_EQ(std::ranges::distance(view), 2);
+}
+
+// an element is read when its iterator is dereferenced, not when the iterator moves onto it
+
+TEST(IteratorTest, skip_by_value) {
+    auto calls = 0;
+    auto twice = [&calls](int n) {
+        ++calls;
+        return n * 2;
+    };
+
+    auto base = std::views::iota(0, 10) | std::views::transform(twice);
+    auto rest = any_view<int, input, int>{base} | std::views::drop(5);
+    EXPECT_EQ(*rest.begin(), 10);
+    EXPECT_EQ(calls, 1);
+}
+
+TEST(IteratorTest, skip_by_reference) {
+    auto calls = 0;
+    auto same  = [&calls](int& n) -> int& {
+        ++calls;
+        return n;
+    };
+
+    auto numbers = std::vector{0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
+    auto base    = numbers | std::views::transform(same);
+    auto rest    = any_view<int, input>{base} | std::views::drop(5);
+    EXPECT_EQ(*rest.begin(), 5);
+    EXPECT_EQ(calls, 1);
+}
+
+TEST(IteratorTest, skip_string_by_value) {
+    auto calls   = 0;
+    auto to_text = [&calls](int n) {
+        ++calls;
+        return std::to_string(n);
+    };
+
+    auto base = std::views::iota(0, 10) | std::views::transform(to_text);
+    auto rest = any_view<std::string, input, std::string>{base} | std::views::drop(5);
+    EXPECT_EQ(*rest.begin(), "5");
+    EXPECT_EQ(calls, 1);
+}
+
+TEST(IteratorTest, skip_throwing_element) {
+    auto throw_at_3 = [](int n) {
+        if (n == 3) {
+            throw std::runtime_error{"element 3 is read"};
+        }
+        return n;
+    };
+
+    auto base  = std::views::iota(0, 10) | std::views::transform(throw_at_3);
+    auto rest  = any_view<int, input, int>{base} | std::views::drop(5);
+    auto first = 0;
+    EXPECT_NO_THROW(first = *rest.begin());
+    EXPECT_EQ(first, 5);
+}
+
+TEST(IteratorTest, count_without_reading) {
+    auto calls = 0;
+    auto twice = [&calls](int n) {
+        ++calls;
+        return n * 2;
+    };
+
+    auto base = std::views::iota(0, 10) | std::views::transform(twice);
+    auto view = any_view<int, input, int>{base};
+    EXPECT_EQ(std::ranges::distance(view), 10);
+    EXPECT_EQ(calls, 0);
+}
+
+TEST(IteratorTest, element_changed_before_read) {
+    auto numbers = std::vector{1, 2};
+    auto view    = any_view<int, forward, int>{numbers};
+    auto it      = view.begin();
+
+    numbers[0] = 42;
+    EXPECT_EQ(*it, 42);
 }
