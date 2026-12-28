@@ -4,6 +4,9 @@
 
 #include <gtest/gtest.h>
 
+#include <map>
+#include <string_view>
+
 using beman::any_view::any_view;
 using enum beman::any_view::any_view_options;
 
@@ -95,4 +98,32 @@ TEST(ConceptsTest, common_view_concept) {
     static_assert(not std::copyable<std::ranges::common_view<any_view<int, forward>>>);
 #endif
     static_assert(std::copyable<std::ranges::common_view<any_view<int, forward | copyable>>>);
+}
+
+TEST(ConceptsTest, non_assignable_value_concept) {
+    static_assert(std::ranges::input_range<any_view<const int, input, const int>>);
+    static_assert(std::ranges::forward_range<any_view<const int, forward, const int>>);
+    static_assert(std::ranges::bidirectional_range<any_view<const int, bidirectional, const int>>);
+    static_assert(std::ranges::random_access_range<any_view<const int, random_access, const int>>);
+
+    static_assert(std::ranges::input_range<any_view<const std::string_view, input, const std::string_view>>);
+    static_assert(std::ranges::forward_range<any_view<const std::string_view, forward, const std::string_view>>);
+    static_assert(
+        std::ranges::bidirectional_range<any_view<const std::string_view, bidirectional, const std::string_view>>);
+    static_assert(
+        std::ranges::random_access_range<any_view<const std::string_view, random_access, const std::string_view>>);
+
+    using map_value_type = std::map<int, int>::value_type;
+    static_assert(std::ranges::input_range<any_view<map_value_type, input, map_value_type>>);
+    static_assert(std::ranges::forward_range<any_view<map_value_type, forward, map_value_type>>);
+    static_assert(std::ranges::bidirectional_range<any_view<map_value_type, bidirectional, map_value_type>>);
+    static_assert(std::ranges::random_access_range<any_view<map_value_type, random_access, map_value_type>>);
+
+    struct non_assignable {
+        const int value;
+    };
+    static_assert(std::ranges::input_range<any_view<non_assignable, input, non_assignable>>);
+    static_assert(std::ranges::forward_range<any_view<non_assignable, forward, non_assignable>>);
+    static_assert(std::ranges::bidirectional_range<any_view<non_assignable, bidirectional, non_assignable>>);
+    static_assert(std::ranges::random_access_range<any_view<non_assignable, random_access, non_assignable>>);
 }
